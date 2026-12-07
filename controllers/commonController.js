@@ -17,7 +17,6 @@ exports.getMediaFromS3 = async (req, res) => {
         const key = decodeURIComponent(rawPath);
 
         res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-        res.setHeader('Cache-Control', 'public, max-age=86400');
 
         try {
             const command = new GetObjectCommand({
@@ -25,6 +24,7 @@ exports.getMediaFromS3 = async (req, res) => {
                 Key: key,
             });
             const s3Res = await upload.s3.send(command);
+            res.setHeader('Cache-Control', 'public, max-age=86400');
             if (s3Res.ContentType) {
                 res.setHeader('Content-Type', s3Res.ContentType);
             }
@@ -45,9 +45,14 @@ exports.getMediaFromS3 = async (req, res) => {
             const stripped = key.replace(/^uploads\//, '');
             const localCandidate = path.resolve(uploadsRoot, stripped);
             if (localCandidate.startsWith(uploadsRoot) && fs.existsSync(localCandidate)) {
+                res.setHeader('Cache-Control', 'public, max-age=86400');
                 return res.sendFile(localCandidate);
             }
-            console.error('[MEDIA FETCH ERROR]:', key, s3Err.name || s3Err.message);
+            const errCode = s3Err?.Code || s3Err?.name || '';
+            console.error('[MEDIA FETCH ERROR]:', key, errCode, s3Err.message);
+            if (['InvalidAccessKeyId', 'SignatureDoesNotMatch', 'CredentialsProviderError', 'AccessDenied'].includes(errCode)) {
+                return res.status(502).json({ status: false, message: 'S3 credentials or bucket access error', code: errCode });
+            }
             return res.status(404).json({ status: false, message: 'Media not found' });
         }
     } catch (error) {
