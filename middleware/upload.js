@@ -81,4 +81,5 @@ const upload = multer({
         }
     })
 });
+upload.s3 = s3;
 module.exports = upload;

@@ -11,9 +11,11 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Serve uploaded files and assets (e.g. brand logo)
+// Serve uploaded files, assets, and S3 media proxy
+const commonController = require('./controllers/commonController');
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
+app.use('/media', commonController.getMediaFromS3);
 
 const PORT = process.env.PORT || 5000;
 
